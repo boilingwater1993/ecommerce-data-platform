@@ -1,0 +1,80 @@
+version: 1
+timezone: Asia/Shanghai
+currency: CNY
+minor_unit: cent
+metrics:
+  - id: gmv
+    name: GMV
+    description: 下单金额，含未支付，不含已取消。已支付再退款仍计入。
+    unit: cents
+    freshness: t+1
+    additive: true
+    column: gmv_cents
+    response: gmv_cents
+  - id: order_cnt
+    name: 下单订单数
+    description: 未取消订单数，与 GMV 同一批订单，是支付转化率的分母。
+    unit: count
+    freshness: t+1
+    additive: true
+    column: order_cnt
+    response: order_cnt
+  - id: pay_amount
+    name: 支付金额
+    description: 支付成功金额。今日读实时层，历史日读离线层。
+    unit: cents
+    freshness: realtime
+    additive: true
+    column: pay_amount_cents
+    response: pay_amount_cents
+  - id: pay_order_cnt
+    name: 支付订单数
+    description: 支付成功的订单数。一笔订单一笔支付。
+    unit: count
+    freshness: realtime
+    additive: true
+    column: pay_order_cnt
+    response: pay_order_cnt
+  - id: refund_amount
+    name: 退款金额
+    description: 退款成功金额，按退款成功日归属，不回写到原支付日。
+    unit: cents
+    freshness: t+1
+    additive: true
+    column: refund_amount_cents
+    response: refund_amount_cents
+  - id: net_amount
+    name: 实收
+    description: 支付金额减去退款成功金额。
+    unit: cents
+    freshness: t+1
+    additive: true
+    response: net_amount_cents
+    formula:
+      type: difference
+      minuend: pay_amount
+      subtrahend: refund_amount
+  - id: aov
+    name: 客单价
+    description: 支付金额除以支付订单数，先汇总再相除。
+    unit: cents
+    freshness: t+1
+    additive: false
+    response: aov_cents
+    formula:
+      type: ratio
+      numerator: pay_amount
+      denominator: pay_order_cnt
+      round: integer
+  - id: pay_conversion_rate
+    name: 支付转化率
+    description: 支付订单数除以下单订单数。分子按支付日，分母按下单日。
+    unit: rate
+    freshness: t+1
+    additive: false
+    response: pay_conversion_rate
+    formula:
+      type: ratio
+      numerator: pay_order_cnt
+      denominator: order_cnt
+      round: 4

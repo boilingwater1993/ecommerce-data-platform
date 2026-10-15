@@ -1,0 +1,23 @@
+{
+  "name": "ecommerce-data-platform",
+  "private": true,
+  "version": "1.0.0",
+  "description": "电商交易从业务库到指标大屏的第一期链路",
+  "scripts": {
+    "biz": "node apps/biz/server.js",
+    "relay": "node apps/relay/index.js",
+    "rt-consumer": "node apps/rt-consumer/index.js",
+    "metric-api": "node apps/metric-api/index.js",
+    "dashboard": "node apps/dashboard/server.js",
+    "seed": "node scripts/seed.js",
+    "reconcile": "node scripts/reconcile.js",
+    "sync": "node warehouse/sync_ods.js"
+  },
+  "dependencies": {
+    "@clickhouse/client": "^1.12.0",
+    "express": "^4.21.2",
+    "js-yaml": "^4.1.0",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.16.0"
+  }
+}

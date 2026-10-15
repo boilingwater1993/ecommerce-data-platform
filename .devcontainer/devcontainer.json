@@ -1,0 +1,23 @@
+{
+  "name": "电商数据中台",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [3000, 3001, 3002],
+  "portsAttributes": {
+    "3000": {
+      "label": "交易台",
+      "onAutoForward": "openBrowser"
+    },
+    "3001": {
+      "label": "指标 API"
+    },
+    "3002": {
+      "label": "经营看板",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postCreateCommand": "sh scripts/bootstrap.sh",
+  "remoteUser": "vscode"
+}

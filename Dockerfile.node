@@ -1,0 +1,10 @@
+FROM node:20-bookworm-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY apps apps
+COPY lib lib
+COPY metrics metrics
+COPY scripts scripts
+COPY warehouse/sync_ods.js warehouse/sync_ods.js
+CMD ["node", "apps/biz/server.js"]

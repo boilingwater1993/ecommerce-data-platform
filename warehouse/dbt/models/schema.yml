@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: ods
+    description: 业务库全量快照，不做口径过滤
+    schema: warehouse
+    tables:
+      - name: ods_orders
+        description: 订单贴源快照，含未支付和已取消
+      - name: ods_payments
+        description: 支付成功贴源快照
+      - name: ods_refunds
+        description: 退款成功贴源快照
+
+models:
+  - name: dwd_trade_order
+    description: 交易订单明细，一行一笔订单，保留取消单
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+  - name: dwd_payment
+    description: 支付成功明细，一行一笔支付，渠道来自订单
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+  - name: dwd_refund
+    description: 退款成功明细，一行一笔退款，渠道来自订单
+    columns:
+      - name: refund_id
+        tests: [unique, not_null]
+  - name: dws_trade_channel_1d
+    description: 按上海统计日和渠道汇总的可加度量
+    columns:
+      - name: stat_date
+        tests: [not_null]
+      - name: channel
+        tests: [not_null]
+  - name: ads_trade_overview_1d
+    description: 按统计日汇总的经营宽表，比率不在此表落地
+    columns:
+      - name: stat_date
+        tests: [unique, not_null]
+      - name: gmv_cents
+        tests: [not_null]
+  - name: ads_trade_channel_1d
+    description: 按统计日和渠道展开的经营宽表，供渠道排行读取

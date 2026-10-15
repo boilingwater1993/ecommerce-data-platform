@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>交易台</title>
+  <style>
+    :root {
+      --ink: #1c1915;
+      --muted: #6b645b;
+      --line: #e4ddd2;
+      --paper: #f7f4ee;
+      --card: #fffdf9;
+      --accent: #0f6e56;
+      --warn: #9a3412;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 28px 32px 8px;
+    }
+    h1 { font-family: Palatino, "Iowan Old Style", "Songti SC", serif; font-weight: 600; margin: 0; font-size: 32px; }
+    header p { margin: 0; color: var(--muted); }
+    main { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 20px 32px 40px; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+    select, input, button { font: inherit; }
+    select, input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: white; }
+    .lines { display: flex; flex-direction: column; gap: 8px; }
+    .line { display: grid; grid-template-columns: 1fr 72px; gap: 8px; align-items: center; }
+    button {
+      border: 0;
+      background: var(--ink);
+      color: white;
+      border-radius: 999px;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .submit { width: 100%; margin-top: 16px; background: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; color: var(--muted); font-weight: 500; }
+    th, td { padding: 10px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .status { font-size: 12px; border-radius: 999px; padding: 3px 8px; background: #efeae2; }
+    .status.paid { background: #d9f3ea; color: #0f6e56; }
+    .status.cancelled, .status.refunded { background: #f3e4dc; color: var(--warn); }
+    .actions { display: flex; gap: 6px; }
+    .actions input { width: 88px; padding: 6px 8px; }
+    .error { color: var(--warn); min-height: 1.2em; font-size: 13px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>交易台</h1>
+    <p>下单、支付、退款都会在同一事务里写入 Outbox</p>
+  </header>
+  <main>
+    <section>
+      <h2>新订单</h2>
+      <label>买家</label>
+      <select id="user"></select>
+      <label>渠道</label>
+      <select id="channel">
+        <option value="app">App</option>
+        <option value="h5">H5</option>
+        <option value="mini_program">小程序</option>
+      </select>
+      <label>商品</label>
+      <div class="lines" id="lines"></div>
+      <p class="error" id="form-error"></p>
+      <button class="submit" id="create">下单</button>
+    </section>
+    <section>
+      <h2>最近订单</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>单号</th><th>买家</th><th>渠道</th><th>金额</th><th>状态</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="orders"></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    const catalog = [
+      { sku: 'BOOK-01', category: '图书', name: '图书', price_cents: 4590 },
+      { sku: 'HOME-02', category: '日用', name: '日用', price_cents: 2990 },
+      { sku: 'FOOD-03', category: '食品', name: '食品', price_cents: 1590 },
+    ];
+    const channelName = { app: 'App', h5: 'H5', mini_program: '小程序' };
+    const statusName = { created: '未支付', paid: '已支付', cancelled: '已取消', refunded: '已退完' };
+
+    function yuan(cents) {
+      return (Number(cents) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function api(url, options) {
+      const response = await fetch(url, options);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || '请求失败');
+      return body;
+    }
+
+    function renderLines() {
+      document.getElementById('lines').innerHTML = catalog.map((item) => `
+        <div class="line">
+          <span>${item.name} · ¥${yuan(item.price_cents)}</span>
+          <input type="number" min="0" max="9" value="${item.sku === 'BOOK-01' ? 1 : 0}" data-sku="${item.sku}" />
+        </div>
+      `).join('');
+    }
+
+    async function loadUsers() {
+      const users = await api('/api/users');
+      document.getElementById('user').innerHTML = users.map((user) =>
+        `<option value="${user.id}">${user.nickname}</option>`
+      ).join('');
+    }
+
+    async function loadOrders() {
+      const orders = await api('/api/orders');
+      document.getElementById('orders').innerHTML = orders.map((order) => {
+        const remainingCents = order.payment_id ? order.amount_cents - Number(order.refunded_cents) : 0;
+        const remainingYuan = (remainingCents / 100).toFixed(2);
+        const actions = [];
+        if (order.status === 'created') {
+          actions.push(`<button data-act="pay" data-id="${order.id}">支付</button>`);
+          actions.push(`<button class="secondary" data-act="cancel" data-id="${order.id}">取消</button>`);
+        } else if (remainingCents > 0) {
+          actions.push(`<input data-refund="${order.id}" type="number" min="0.01" step="0.01" value="${remainingYuan}" />`);
+          actions.push(`<button data-act="refund" data-id="${order.id}">退款</button>`);
+        }
+        return `<tr>
+          <td>${order.id}</td>
+          <td>${order.nickname}</td>
+          <td>${channelName[order.channel] || order.channel}</td>
+          <td>¥${yuan(order.amount_cents)}</td>
+          <td><span class="status ${order.status}">${statusName[order.status] || order.status}</span></td>
+          <td><div class="actions">${actions.join('')}</div></td>
+        </tr>`;
+      }).join('');
+    }
+
+    document.getElementById('create').addEventListener('click', async () => {
+      const error = document.getElementById('form-error');
+      error.textContent = '';
+      const items = [...document.querySelectorAll('#lines input')].map((input) => {
+        const sku = catalog.find((item) => item.sku === input.dataset.sku);
+        return { ...sku, qty: Number(input.value || 0) };
+      }).filter((item) => item.qty > 0);
+      try {
+        await api('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: Number(document.getElementById('user').value),
+            channel: document.getElementById('channel').value,
+            items,
+          }),
+        });
+        await loadOrders();
+      } catch (err) {
+        error.textContent = err.message;
+      }
+    });
+
+    document.getElementById('orders').addEventListener('click', async (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const id = button.dataset.id;
+      button.disabled = true;
+      try {
+        if (button.dataset.act === 'pay') await api(`/api/orders/${id}/pay`, { method: 'POST' });
+        if (button.dataset.act === 'cancel') await api(`/api/orders/${id}/cancel`, { method: 'POST' });
+        if (button.dataset.act === 'refund') {
+          const input = document.querySelector(`[data-refund="${id}"]`);
+          const amountCents = Math.round(Number(input.value) * 100);
+          await api(`/api/orders/${id}/refund`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount_cents: amountCents }),
+          });
+        }
+        await loadOrders();
+      } catch (err) {
+        alert(err.message);
+        button.disabled = false;
+      }
+    });
+
+    renderLines();
+    loadUsers().then(loadOrders);
+    setInterval(loadOrders, 5000);
+  </script>
+</body>
+</html>
