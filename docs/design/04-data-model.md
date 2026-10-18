@@ -16,6 +16,8 @@
 
 `rt_payment`：支付成功事件的可重放明细。粒度是一笔支付。引擎 `ReplacingMergeTree(ingested_at)`，排序键 `payment_id`，重复投递保留后写入的一行。
 
+`rt_refund`：退款成功事件的可重放明细。粒度是一笔退款，按退款成功时间归属，不回写原支付日。引擎和去重方式与 `rt_payment` 相同，排序键是 `refund_id`。列包括 `event_id`、`refund_id`、`payment_id`、`order_id`、`user_id`、`channel`、`amount_cents`、`refunded_at`、`ingested_at`。
+
 | 列 | 含义 |
 |---|---|
 | event_id | Outbox 事件 id，字符串 |
@@ -77,6 +79,7 @@ ODS 不做口径过滤，取消单和未支付单都保留。
 | 表 | 主键 | 刷新 |
 |---|---|---|
 | rt_payment | payment_id | 追加，替换重复支付 |
+| rt_refund | refund_id | 追加，替换重复退款 |
 | ods_* | 业务主键 | 全量覆盖 |
 | dwd_* | 业务主键 | dbt 重建表 |
 | dws_trade_channel_1d | stat_date + channel | dbt 重建表 |

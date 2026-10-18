@@ -65,6 +65,47 @@ async function overviewRow(date) {
   return rows[0] || null;
 }
 
+async function todayRefundCents(date) {
+  const rows = await queryRows(
+    `SELECT sum(latest_amount) AS refund_amount_cents
+     FROM (
+       SELECT
+         refund_id,
+         argMax(rt_refund.amount_cents, rt_refund.ingested_at) AS latest_amount
+       FROM rt_refund
+       WHERE toDate(rt_refund.refunded_at) = {date:Date}
+       GROUP BY refund_id
+     )`,
+    { date }
+  );
+  if (rows == null) return 0;
+  return Number((rows[0] && rows[0].refund_amount_cents) || 0);
+}
+
+async function todayRefundsByPayment(date) {
+  const rows = await queryRows(
+    `SELECT
+       latest_payment_id AS payment_id,
+       sum(latest_amount) AS refunded_cents
+     FROM (
+       SELECT
+         refund_id,
+         argMax(rt_refund.payment_id, rt_refund.ingested_at) AS latest_payment_id,
+         argMax(rt_refund.amount_cents, rt_refund.ingested_at) AS latest_amount
+       FROM rt_refund
+       WHERE toDate(rt_refund.refunded_at) = {date:Date}
+       GROUP BY refund_id
+     )
+     GROUP BY latest_payment_id`,
+    { date }
+  );
+  const byPayment = new Map();
+  for (const row of rows || []) {
+    byPayment.set(Number(row.payment_id), Number(row.refunded_cents || 0));
+  }
+  return byPayment;
+}
+
 async function latestOverview(notAfter) {
   const rows = await queryRows(
     `SELECT
@@ -107,6 +148,12 @@ app.get('/api/overview', asyncRoute(async (_req, res) => {
     { date: today }
   );
   const realtime = realtimeRows && realtimeRows[0] ? realtimeRows[0] : { pay_amount_cents: 0, pay_order_cnt: 0 };
+  const refundCents = await todayRefundCents(today);
+  const live = derive(definition, {
+    pay_amount_cents: Number(realtime.pay_amount_cents || 0),
+    pay_order_cnt: Number(realtime.pay_order_cnt || 0),
+    refund_amount_cents: refundCents,
+  });
   const todayRow = await overviewRow(today);
   const offlineSource = todayRow || await latestOverview(today);
   const yesterdayRow = await overviewRow(yesterday);
@@ -116,9 +163,13 @@ app.get('/api/overview', asyncRoute(async (_req, res) => {
     realtime: {
       date: today,
       freshness: 'realtime',
-      pay_amount_cents: Number(realtime.pay_amount_cents || 0),
-      pay_order_cnt: Number(realtime.pay_order_cnt || 0),
-      pay_amount_yuan: Number((Number(realtime.pay_amount_cents || 0) / 100).toFixed(2)),
+      pay_amount_cents: live.pay_amount_cents,
+      pay_order_cnt: live.pay_order_cnt,
+      pay_amount_yuan: live.pay_amount_yuan,
+      refund_amount_cents: live.refund_amount_cents,
+      refund_amount_yuan: live.refund_amount_yuan,
+      net_amount_cents: live.net_amount_cents,
+      net_amount_yuan: live.net_amount_yuan,
     },
     offline: offlineSource
       ? presentOffline(offlineSource, today)
@@ -234,15 +285,21 @@ app.get('/api/payments/recent', asyncRoute(async (req, res) => {
      LIMIT {limit:UInt32}`,
     { limit }
   );
+  const refundedByPayment = await todayRefundsByPayment(shanghaiDateString());
   res.json({
-    payments: (rows || []).map((row) => ({
-      payment_id: Number(row.payment_id),
-      order_id: Number(row.order_id),
-      channel: row.channel,
-      amount_cents: Number(row.amount_cents),
-      amount_yuan: Number((Number(row.amount_cents) / 100).toFixed(2)),
-      paid_at: row.paid_at,
-    })),
+    payments: (rows || []).map((row) => {
+      const refundedCents = refundedByPayment.get(Number(row.payment_id)) || 0;
+      return {
+        payment_id: Number(row.payment_id),
+        order_id: Number(row.order_id),
+        channel: row.channel,
+        amount_cents: Number(row.amount_cents),
+        amount_yuan: Number((Number(row.amount_cents) / 100).toFixed(2)),
+        refunded_cents: refundedCents,
+        refunded_yuan: Number((refundedCents / 100).toFixed(2)),
+        paid_at: row.paid_at,
+      };
+    }),
   });
 }));
 

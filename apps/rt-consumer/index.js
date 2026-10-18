@@ -20,8 +20,25 @@ ORDER BY payment_id
 COMMENT '支付成功实时明细：一笔支付一行，重复投递按 payment_id 保留最新写入'
 `;
 
+const RT_REFUND_DDL = `
+CREATE TABLE IF NOT EXISTS rt_refund (
+  event_id String,
+  refund_id UInt64,
+  payment_id UInt64,
+  order_id UInt64,
+  user_id UInt64,
+  channel LowCardinality(String),
+  amount_cents Int64,
+  refunded_at DateTime64(3, 'Asia/Shanghai'),
+  ingested_at DateTime64(3, 'Asia/Shanghai') DEFAULT now64(3)
+) ENGINE = ReplacingMergeTree(ingested_at)
+ORDER BY refund_id
+COMMENT '退款成功实时明细：一笔退款一行，按退款成功时间归属，重复投递按 refund_id 保留最新写入'
+`;
+
 async function ensureTable() {
   await clickhouse.command({ query: RT_PAYMENT_DDL });
+  await clickhouse.command({ query: RT_REFUND_DDL });
 }
 
 async function writePayment(event) {
@@ -35,6 +52,23 @@ async function writePayment(event) {
       channel: event.channel,
       amount_cents: Number(event.amount_cents),
       paid_at: formatClickHouseDateTime(new Date(event.paid_at)),
+    }],
+    format: 'JSONEachRow',
+  });
+}
+
+async function writeRefund(event) {
+  await clickhouse.insert({
+    table: 'rt_refund',
+    values: [{
+      event_id: String(event.event_id),
+      refund_id: Number(event.refund_id),
+      payment_id: Number(event.payment_id),
+      order_id: Number(event.order_id),
+      user_id: Number(event.user_id),
+      channel: event.channel,
+      amount_cents: Number(event.amount_cents),
+      refunded_at: formatClickHouseDateTime(new Date(event.refunded_at)),
     }],
     format: 'JSONEachRow',
   });
@@ -66,6 +100,9 @@ async function main() {
         if (event.event_type === 'payment.succeeded') {
           await writePayment(event);
           console.log(`payment ${event.payment_id} ingested`);
+        } else if (event.event_type === 'refund.succeeded') {
+          await writeRefund(event);
+          console.log(`refund ${event.refund_id} ingested`);
         }
         resolveOffset(message.offset);
         await heartbeat();

@@ -26,8 +26,9 @@ rt-consumer 规则：
 
 1. 消费组 `rt-payment`，手动提交。
 2. `payment.succeeded` 写入 `rt_payment` 后提交位移。
-3. 其他 `event_type` 直接提交位移。
-4. 写入失败不提交，下次重放。`ReplacingMergeTree` 保证同一 `payment_id` 最终一行。
+3. `refund.succeeded` 写入 `rt_refund` 后提交位移。
+4. 其他 `event_type` 直接提交位移。
+5. 写入失败不提交，下次重放。`ReplacingMergeTree` 保证同一 `payment_id` 或 `refund_id` 最终一行。
 
 ## 批同步
 

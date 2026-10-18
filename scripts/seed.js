@@ -45,6 +45,24 @@ async function reset(pool, clickhouse) {
       `,
     });
     await clickhouse.command({ query: 'TRUNCATE TABLE rt_payment' });
+    await clickhouse.command({
+      query: `
+        CREATE TABLE IF NOT EXISTS rt_refund (
+          event_id String,
+          refund_id UInt64,
+          payment_id UInt64,
+          order_id UInt64,
+          user_id UInt64,
+          channel LowCardinality(String),
+          amount_cents Int64,
+          refunded_at DateTime64(3, 'Asia/Shanghai'),
+          ingested_at DateTime64(3, 'Asia/Shanghai') DEFAULT now64(3)
+        ) ENGINE = ReplacingMergeTree(ingested_at)
+        ORDER BY refund_id
+        COMMENT '退款成功实时明细：一笔退款一行，按退款成功时间归属，重复投递按 refund_id 保留最新写入'
+      `,
+    });
+    await clickhouse.command({ query: 'TRUNCATE TABLE rt_refund' });
   } catch (error) {
     console.log(`跳过实时层清理：${error.message}`);
   }

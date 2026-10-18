@@ -121,6 +121,8 @@
         <div class="metrics">
           ${metric('支付金额', yuan(overview.realtime.pay_amount_yuan))}
           ${metric('支付订单数', overview.realtime.pay_order_cnt)}
+          ${metric('退款金额', yuan(overview.realtime.refund_amount_yuan))}
+          ${metric('实收', yuan(overview.realtime.net_amount_yuan))}
         </div>`;
       const offline = overview.offline;
       const offlineTitle = offline && offline.available
@@ -140,7 +142,10 @@
         : '<li class="empty">暂无渠道数据</li>';
       const payments = (state.payments && state.payments.payments) || [];
       document.getElementById('payments').innerHTML = payments.length
-        ? payments.map((row) => `<li><span>${row.paid_at.slice(5, 16)} · ${channelName[row.channel] || row.channel} · 订单 ${row.order_id}</span><span>${yuan(row.amount_yuan)}</span></li>`).join('')
+        ? payments.map((row) => {
+          const refunded = Number(row.refunded_yuan || 0) > 0 ? ` · 已退 ${yuan(row.refunded_yuan)}` : '';
+          return `<li><span>${row.paid_at.slice(5, 16)} · ${channelName[row.channel] || row.channel} · 订单 ${row.order_id}</span><span>${yuan(row.amount_yuan)}${refunded}</span></li>`;
+        }).join('')
         : '<li class="empty">还没有支付</li>';
     }
 

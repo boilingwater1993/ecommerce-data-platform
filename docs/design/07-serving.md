@@ -18,7 +18,9 @@
     "date": "2026-10-14",
     "freshness": "realtime",
     "pay_amount_cents": 0,
-    "pay_order_cnt": 0
+    "pay_order_cnt": 0,
+    "refund_amount_cents": 0,
+    "net_amount_cents": 0
   },
   "offline": {
     "date": "2026-10-13",
@@ -55,7 +57,7 @@
 
 ### GET /api/payments/recent?limit=20
 
-实时层最近支付，按 `paid_at` 降序。`limit` 默认 20，最大 100。字段：`payment_id`、`order_id`、`channel`、`amount_cents`、`paid_at`。
+实时层最近支付，按 `paid_at` 降序。`limit` 默认 20，最大 100。字段：`payment_id`、`order_id`、`channel`、`amount_cents`、`paid_at`。若该支付在今天有退款，另给 `refunded_cents`，金额是今日退款合计。
 
 ### GET /api/offline?date=YYYY-MM-DD
 
@@ -75,12 +77,12 @@ API 启动时加载 YAML。对 `formula.type = difference` 的指标做减法，
 
 | 模块 | 接口 | 展示 |
 |---|---|---|
-| 今日支付 | `/api/overview` 的 `realtime` | 支付金额、支付订单数，标注「实时」和日期 |
+| 今日支付 | `/api/overview` 的 `realtime` | 支付金额、支付订单数、退款金额、实收，标注「实时」和日期。支付金额不因退款减少 |
 | 离线经营 | `/api/overview` 的 `offline` | GMV、实收、客单价、支付转化率。若 `fallback`，标题写实际统计日，并注明不是今日 |
 | 昨日 | `/api/overview` 的 `yesterday` | 同一组离线指标。未产出时显示「昨日尚未产出」 |
 | 近 7 日趋势 | `/api/trend?days=7` | 折线：GMV 与支付金额 |
 | 渠道排行 | `/api/channels` | 按支付金额排序的渠道列表 |
-| 支付流水 | `/api/payments/recent` | 时间、订单、渠道、金额 |
+| 支付流水 | `/api/payments/recent` | 时间、订单、渠道、金额。今天有退款时，金额旁标出已退金额 |
 
 渠道显示名：`app` → App，`h5` → H5，`mini_program` → 小程序。
 

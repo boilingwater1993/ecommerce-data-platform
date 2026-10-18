@@ -5,7 +5,7 @@
 ```text
 业务系统 PostgreSQL
     -> Outbox / Relay -> Kafka trade.events
-                          -> 实时消费 -> ClickHouse rt_payment
+                          -> 实时消费 -> ClickHouse rt_payment、rt_refund
     -> T+1 快照同步 -> ODS
                           -> dbt DWD -> DWS -> ADS
 实时层 + ADS -> 指标 API（口径来自 metrics/metrics.yaml）
@@ -15,7 +15,7 @@
 | 层 | 存什么 | 谁写入 | 刷新 |
 |---|---|---|---|
 | 业务库 | 交易与 Outbox | 业务服务 | 操作当时 |
-| 实时层 `rt_payment` | 支付成功明细 | rt-consumer | 秒级 |
+| 实时层 `rt_payment`、`rt_refund` | 支付成功明细、退款成功明细 | rt-consumer | 秒级 |
 | ODS | 业务表全量快照 | 批同步 | T+1，本期每次全量覆盖 |
 | DWD | 订单、支付、退款明细，已对齐时区 | dbt | 随批处理 |
 | DWS | 按统计日 + 渠道的可加总度量 | dbt | 随批处理 |
@@ -29,7 +29,7 @@
 - **业务服务**：校验状态机，在一个事务中写业务表和 Outbox。提供简单页面。
 - **Relay**：按 `id` 顺序读取 `published_at IS NULL` 的 Outbox，写入 Kafka 后回填 `published_at`。只投递已提交事务，因此不会发出回滚前的事件。
 - **Kafka**：单机、Kafka 协议兼容的 broker。主题 `trade.events`，消息 key 为 `order_id`，保证同一订单有序。
-- **rt-consumer**：消费组 `rt-payment`。只投影 `payment.succeeded`。其他事件提交位移后忽略，契约仍保留，供以后做实时 GMV 或实时实收。
+- **rt-consumer**：消费组 `rt-payment`。投影 `payment.succeeded` 和 `refund.succeeded`。其他事件提交位移后忽略，契约仍保留，供以后做实时 GMV。
 - **批同步**：从 PostgreSQL 全量读取五张业务表，覆盖写入 ClickHouse ODS。
 - **dbt**：以 ODS 为 source，重建 DWD、DWS、ADS。
 - **调度器**：批处理容器启动时先跑一轮，之后每 24 小时跑一轮。这是 Dagster 上线前的调度器，不负责任务编排 UI。

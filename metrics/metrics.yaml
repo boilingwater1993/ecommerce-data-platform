@@ -37,17 +37,17 @@ metrics:
     response: pay_order_cnt
   - id: refund_amount
     name: 退款金额
-    description: 退款成功金额，按退款成功日归属，不回写到原支付日。
+    description: 退款成功金额，按退款成功日归属，不回写到原支付日。今日读实时层，历史日读离线层。
     unit: cents
-    freshness: t+1
+    freshness: realtime
     additive: true
     column: refund_amount_cents
     response: refund_amount_cents
   - id: net_amount
     name: 实收
-    description: 支付金额减去退款成功金额。
+    description: 支付金额减去退款成功金额。今日读实时层，历史日读离线层。
     unit: cents
-    freshness: t+1
+    freshness: realtime
     additive: true
     response: net_amount_cents
     formula:
