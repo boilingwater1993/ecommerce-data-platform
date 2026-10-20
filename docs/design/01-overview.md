@@ -21,7 +21,7 @@
 | 业务服务 `apps/biz` | 下单、支付、退款页面和 API |
 | Relay `apps/relay` | 把已提交的 Outbox 投递到 Kafka |
 | Kafka | 交易事件总线，topic 为 `trade.events` |
-| 实时消费 `apps/rt-consumer` | 把 `payment.succeeded` 写入 ClickHouse 实时层 |
+| 实时消费 `apps/rt-consumer` | 把 `payment.succeeded` 写入 `rt_payment`，把 `refund.succeeded` 写入 `rt_refund` |
 | ClickHouse | ODS、明细、汇总、应用层和实时支付明细 |
 | 批同步 + dbt | T+1 快照入 ODS，再按层建模 |
 | 指标 API `apps/metric-api` | 按 `metrics/metrics.yaml` 对外提供指标 |

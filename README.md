@@ -1,6 +1,6 @@
 # 电商数据中台演示
 
-一条电商交易链路：业务页下单、支付、退款，Outbox 进入 Kafka 做支付准实时，dbt 做 T+1 分层，指标 API 供经营大屏使用。口径说明在 `docs/design/`。
+一条电商交易链路：业务页下单、支付、退款，Outbox 进入 Kafka 做支付准实时，dbt 做 T+1 分层，指标 API 供经营大屏使用。页面和接口的对应关系在 `docs/frontend-backend.md`，表和字段在 `docs/tables.md`，指标口径在 `docs/design/`。
 
 ## 直接部署
 
@@ -29,6 +29,12 @@ docker compose exec batch dbt build --project-dir /app/warehouse/dbt --profiles-
 ```bash
 docker compose exec biz node scripts/reconcile.js <种子输出的统计日>
 ```
+
+## 文档
+
+- [前后端关系](docs/frontend-backend.md)：交易台和经营看板各自调哪个接口、写入或读取哪一层。
+- [表结构](docs/tables.md)：业务库、实时层和数仓每张表的列，以及这些列的业务含义。
+- [设计文档](docs/design/01-overview.md)：目标、业务过程、架构、数据模型、指标口径、管道和指标接口。
 
 ## 在 GitHub 上打开
 
