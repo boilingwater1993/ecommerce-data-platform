@@ -1,0 +1,91 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "业务服务",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/biz/server.js",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"],
+      "env": {
+        "DATABASE_URL": "postgres://app:app@localhost:5432/commerce",
+        "METRIC_API_URL": "http://localhost:3001",
+        "PORT": "3000"
+      }
+    },
+    {
+      "name": "Outbox Relay",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/relay/index.js",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"],
+      "env": {
+        "DATABASE_URL": "postgres://app:app@localhost:5432/commerce",
+        "KAFKA_BROKERS": "localhost:19092"
+      }
+    },
+    {
+      "name": "实时消费服务",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/rt-consumer/index.js",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"],
+      "env": {
+        "KAFKA_BROKERS": "localhost:19092",
+        "CLICKHOUSE_URL": "http://localhost:8123",
+        "CLICKHOUSE_USER": "default",
+        "CLICKHOUSE_PASSWORD": "clickhouse",
+        "CLICKHOUSE_DATABASE": "warehouse"
+      }
+    },
+    {
+      "name": "指标 API",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/metric-api/index.js",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"],
+      "env": {
+        "PORT": "3001",
+        "METRICS_PATH": "metrics/metrics.yaml",
+        "CLICKHOUSE_URL": "http://localhost:8123",
+        "CLICKHOUSE_USER": "default",
+        "CLICKHOUSE_PASSWORD": "clickhouse",
+        "CLICKHOUSE_DATABASE": "warehouse"
+      }
+    },
+    {
+      "name": "经营看板",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/dashboard/server.js",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"],
+      "env": {
+        "PORT": "3002",
+        "PUBLIC_METRIC_API": "http://localhost:3001"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "完整应用（本地调试）",
+      "configurations": [
+        "业务服务",
+        "Outbox Relay",
+        "实时消费服务",
+        "指标 API",
+        "经营看板"
+      ],
+      "stopAll": true
+    }
+  ]
+}
